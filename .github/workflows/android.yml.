@@ -1,0 +1,51 @@
+name: Build Street Rush APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'StreetRush3D_Ready.zip'
+      - '.github/workflows/android.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unpack and locate project
+        run: |
+          export HOME=/root
+          mkdir -p extracted
+          unzip -o StreetRush3D_Ready.zip -d extracted
+          PROJECT_DIR="$(dirname "$(find extracted -name project.godot -print -quit)")"
+          test -n "$PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          ls -la "$PROJECT_DIR"
+
+      - name: Verify Android toolchain
+        run: |
+          export HOME=/root
+          test -f /root/.local/share/godot/export_templates/4.3.stable/android_debug.apk
+          test -f /root/debug.keystore
+          test -d /usr/lib/android-sdk/platforms
+          java -version
+          godot --version
+
+      - name: Check project and export APK
+        run: |
+          export HOME=/root
+          mkdir -p build
+          godot --headless --editor --path "$PROJECT_DIR" --quit
+          godot --headless --path "$PROJECT_DIR" --export-debug "Android" "$GITHUB_WORKSPACE/build/StreetRush3D.apk"
+          test -s "$GITHUB_WORKSPACE/build/StreetRush3D.apk"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: StreetRush3D-APK
+          path: build/StreetRush3D.apk
+          if-no-files-found: error
