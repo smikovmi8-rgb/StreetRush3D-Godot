@@ -17,6 +17,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Install Android Build Tools
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+
       - name: Unpack project
         run: |
           mkdir -p extracted
@@ -27,13 +32,14 @@ jobs:
 
       - name: Export APK
         run: |
-          mkdir -p build
+          mkdir -p "$GITHUB_WORKSPACE/build"
           godot --headless --editor --path "$PROJECT_DIR" --quit
-          godot --headless --path "$PROJECT_DIR" --export-debug "Android" build/StreetRush3D.apk
-          test -s build/StreetRush3D.apk
+          godot --headless --path "$PROJECT_DIR" --export-debug "Android" "$GITHUB_WORKSPACE/build/StreetRush3D.apk"
+          test -s "$GITHUB_WORKSPACE/build/StreetRush3D.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: StreetRush3D-APK
           path: build/StreetRush3D.apk
+          if-no-files-found: error
