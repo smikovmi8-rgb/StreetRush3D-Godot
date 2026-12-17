@@ -1,3 +1,4 @@
+
 name: Build Street Rush APK
 
 on:
@@ -17,10 +18,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install Android Build Tools
+      - name: Install Android SDK tools
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+          export ANDROID_HOME=/usr/lib/android-sdk
+          export ANDROID_SDK_ROOT=$ANDROID_HOME
+          yes | sdkmanager --sdk_root=$ANDROID_HOME --licenses
+          sdkmanager --sdk_root=$ANDROID_HOME "platform-tools" "platforms;android-33" "build-tools;33.0.2"
 
       - name: Unpack project
         run: |
@@ -32,10 +35,19 @@ jobs:
 
       - name: Export APK
         run: |
+          export ANDROID_HOME=/usr/lib/android-sdk
+          export ANDROID_SDK_ROOT=$ANDROID_HOME
           mkdir -p "$GITHUB_WORKSPACE/build"
           godot --headless --editor --path "$PROJECT_DIR" --quit
-          godot --headless --path "$PROJECT_DIR" --export-debug "Android" "$GITHUB_WORKSPACE/build/StreetRush3D.apk"
+          godot --headless --verbose --path "$PROJECT_DIR" --export-debug "Android" "$GITHUB_WORKSPACE/build/StreetRush3D.apk" 2>&1 | tee "$GITHUB_WORKSPACE/build/export.log"
           test -s "$GITHUB_WORKSPACE/build/StreetRush3D.apk"
+
+      - name: Show export errors
+        if: failure()
+        run: |
+          if [ -f build/export.log ]; then
+            grep -Ei "error|failed|missing|not found" build/export.log | tail -40 || tail -40 build/export.log
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
